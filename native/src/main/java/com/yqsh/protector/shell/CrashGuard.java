@@ -1,7 +1,5 @@
 package com.yqsh.protector.shell;
 
-import android.util.Log;
-
 import androidx.annotation.Keep;
 
 /**
@@ -65,7 +63,6 @@ public final class CrashGuard {
             if (prev != null) {
                 prev.uncaughtException(t, e);
             } else {
-                Log.e(TAG, "uncaught", e);
             }
         }
     }
