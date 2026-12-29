@@ -4,7 +4,6 @@ import android.app.Application;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.text.TextUtils;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
@@ -37,19 +36,16 @@ public final class ApplicationReplacer {
         try {
             Object activityThread = currentActivityThread();
             if (activityThread == null) {
-                Log.e(TAG, "ActivityThread is null");
                 return null;
             }
 
             Object boundApp = getField(activityThread, "mBoundApplication");
             if (boundApp == null) {
-                Log.e(TAG, "mBoundApplication is null");
                 return null;
             }
 
             Object loadedApk = getField(boundApp, "info");
             if (loadedApk == null) {
-                Log.e(TAG, "LoadedApk is null");
                 return null;
             }
 
@@ -67,7 +63,6 @@ public final class ApplicationReplacer {
                 List<Object> list = (List<Object>) allApps;
                 if (!list.isEmpty()) {
                     list.remove(0);
-                    Log.i(TAG, "removed proxy from mAllApplications");
                 }
             }
 
@@ -86,7 +81,6 @@ public final class ApplicationReplacer {
             makeApplication.setAccessible(true);
             Object newApp = makeApplication.invoke(loadedApk, false, null);
             if (!(newApp instanceof Application)) {
-                Log.e(TAG, "makeApplication returned null/non-Application");
                 return null;
             }
 
@@ -102,10 +96,8 @@ public final class ApplicationReplacer {
                 }
             }
 
-            Log.i(TAG, "replaced with " + real.getClass().getName());
             return real;
         } catch (Throwable t) {
-            Log.e(TAG, "replace failed", t);
             return null;
         }
     }
@@ -141,19 +133,16 @@ public final class ApplicationReplacer {
         try {
             Object activityThread = currentActivityThread();
             if (activityThread == null) {
-                Log.e(TAG, "reattach: ActivityThread is null");
                 return false;
             }
 
             Object boundApp = getField(activityThread, "mBoundApplication");
             if (boundApp == null) {
-                Log.e(TAG, "reattach: mBoundApplication is null");
                 return false;
             }
 
             Object loadedApk = getField(boundApp, "info");
             if (loadedApk == null) {
-                Log.e(TAG, "reattach: LoadedApk is null");
                 return false;
             }
 
@@ -216,10 +205,8 @@ public final class ApplicationReplacer {
                 bindAi.className = realName;
             }
 
-            Log.i(TAG, "reattached " + realName);
             return true;
         } catch (Throwable t) {
-            Log.e(TAG, "reattach failed", t);
             return false;
         }
     }
@@ -318,15 +305,9 @@ public final class ApplicationReplacer {
                     }
                 }
             }
-            if (added > 0) {
-                Log.i(TAG, "migrated ComponentCallbacks(controller) count=" + added
-                        + " from=" + from.getClass().getName()
-                        + " to=" + to.getClass().getName());
-            }
         } catch (NoSuchFieldException ignored) {
             // Neither legacy nor controller field — ignore.
         } catch (Throwable t) {
-            Log.w(TAG, "migrate ComponentCallbacks(controller) failed", t);
         }
     }
 
@@ -373,15 +354,9 @@ public final class ApplicationReplacer {
                     }
                 }
             }
-            if (added > 0) {
-                Log.i(TAG, "migrated AssistCallbacks count=" + added
-                        + " from=" + from.getClass().getName()
-                        + " to=" + to.getClass().getName());
-            }
         } catch (NoSuchFieldException ignored) {
             // Older / unexpected layout.
         } catch (Throwable t) {
-            Log.w(TAG, "migrate AssistCallbacks failed", t);
         }
     }
 
@@ -396,7 +371,6 @@ public final class ApplicationReplacer {
             Object fromRaw = field.get(from);
             Object toRaw = field.get(to);
             if (!(fromRaw instanceof List) || !(toRaw instanceof List)) {
-                Log.w(TAG, label + " list type unexpected");
                 return true;
             }
             @SuppressWarnings("unchecked")
@@ -423,16 +397,10 @@ public final class ApplicationReplacer {
                     }
                 }
             }
-            if (added > 0) {
-                Log.i(TAG, "migrated " + label + " count=" + added
-                        + " from=" + from.getClass().getName()
-                        + " to=" + to.getClass().getName());
-            }
             return true;
         } catch (NoSuchFieldException ignored) {
             return false;
         } catch (Throwable t) {
-            Log.w(TAG, "migrate " + label + " failed", t);
             return true;
         }
     }
@@ -445,7 +413,6 @@ public final class ApplicationReplacer {
                 setField(base, "mOuterContext", real);
             }
         } catch (Throwable t) {
-            Log.w(TAG, "syncOuterContext failed for " + holder.getClass().getName(), t);
         }
     }
 
@@ -462,9 +429,7 @@ public final class ApplicationReplacer {
             @SuppressWarnings("unchecked")
             List<Object> list = (List<Object>) providers;
             setField(boundApp, "providers", new ArrayList<>(list));
-            Log.i(TAG, "detached providers list (size=" + list.size() + ")");
         } catch (Throwable t) {
-            Log.w(TAG, "detach providers failed", t);
         }
     }
 
@@ -492,13 +457,10 @@ public final class ApplicationReplacer {
             int size = (providers instanceof List) ? ((List<?>) providers).size() : -1;
             // Idempotent: already empty means install finished or never scheduled.
             if (size == 0) {
-                Log.i(TAG, "providers already empty before Application.onCreate");
                 return;
             }
             setField(boundApp, "providers", new ArrayList<>());
-            Log.i(TAG, "cleared providers before Application.onCreate (was size=" + size + ")");
         } catch (Throwable t) {
-            Log.w(TAG, "markProvidersAlreadyInstalled failed", t);
         }
     }
 
@@ -543,7 +505,6 @@ public final class ApplicationReplacer {
             }
             return fallback;
         } catch (Throwable t) {
-            Log.w(TAG, "findBusinessApplication failed", t);
             return null;
         }
     }
