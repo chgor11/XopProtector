@@ -9,6 +9,7 @@
 #define PLOGD(...) ((void)0)
 #define PLOGI(...) ((void)0)
 #define PLOGW(...) ((void)0)
+#define PLOGE(...) ((void)0)
 // Keep PLOGE for crash forensics (only fires right before a crash).
 #define PLOGE(...) __android_log_print(ANDROID_LOG_ERROR, PROTECTOR_LOG_TAG, __VA_ARGS__)
 #else
