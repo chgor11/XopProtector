@@ -1,7 +1,5 @@
 package com.yqsh.protector.shell;
 
-import android.util.Log;
-
 import androidx.annotation.Keep;
 
 import java.io.BufferedInputStream;
@@ -66,7 +64,6 @@ public final class DexScanCompat {
                 return;
             }
             if (facadeUpToDate(protectorDir, dexes)) {
-                Log.i(TAG, "prefetch skip — facade warm");
                 return;
             }
             synchronized (PREFETCH_LOCK) {
@@ -80,10 +77,8 @@ public final class DexScanCompat {
                 t.setPriority(Thread.NORM_PRIORITY - 1);
                 prefetchThread = t;
                 t.start();
-                Log.i(TAG, "prefetch facade started dexes=" + dexes.size());
             }
         } catch (Throwable t) {
-            Log.w(TAG, "prefetchFacadeAsync skipped", t);
         }
     }
 
@@ -98,33 +93,25 @@ public final class DexScanCompat {
         }
         try {
             if (!JniBridge.dexScanCompatEnabled()) {
-                Log.i(TAG, "disabled by config");
                 installed = true;
                 return;
             }
             joinPrefetch(protectorDir);
             List<File> dexes = DexMerger.listExistingDexes(protectorDir);
             if (dexes.isEmpty()) {
-                Log.i(TAG, "no business dex — skip");
                 installed = true;
                 return;
             }
             File facade = ensureFacade(protectorDir, dexes);
             if (facade == null || !facade.isFile() || facade.length() == 0) {
-                Log.w(TAG, "facade missing — skip");
                 return;
             }
             boolean hooked = JniBridge.installDexScanCompat(facade.getAbsolutePath());
             installed = true;
             if (hooked) {
-                Log.i(TAG, "hook ok facade=" + facade.getAbsolutePath()
-                        + " dexes=" + dexes.size());
             } else {
-                Log.w(TAG, "hook failed (fail-open) facade=" + facade.getAbsolutePath()
-                        + " dexes=" + dexes.size());
             }
         } catch (Throwable t) {
-            Log.w(TAG, "install skipped (fail-open)", t);
         }
     }
 
@@ -144,13 +131,10 @@ public final class DexScanCompat {
             t.join(PREFETCH_JOIN_MS);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            Log.w(TAG, "prefetch join interrupted");
             return;
         }
         if (t.isAlive()) {
-            Log.w(TAG, "prefetch join timeout " + PREFETCH_JOIN_MS + "ms — build sync");
         } else {
-            Log.i(TAG, "prefetch join waited " + (System.currentTimeMillis() - t0) + "ms");
         }
     }
 
@@ -180,9 +164,6 @@ public final class DexScanCompat {
             }
         }
         File tmp = new File(protectorDir, FACADE_ZIP + ".tmp");
-        if (tmp.exists() && !tmp.delete()) {
-            Log.w(TAG, "cannot clear tmp facade");
-        }
         long t0 = System.currentTimeMillis();
         FileOutputStream fos = new FileOutputStream(tmp);
         try {
@@ -217,20 +198,12 @@ public final class DexScanCompat {
         } finally {
             fos.close();
         }
-        if (facade.exists() && !facade.delete()) {
-            Log.w(TAG, "cannot replace old facade");
-        }
         if (!tmp.renameTo(facade)) {
             copyFile(tmp, facade);
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
         }
         writeStamp(stampFile, stamp);
-        if (!facade.setReadOnly()) {
-            Log.w(TAG, "setReadOnly failed on facade");
-        }
-        Log.i(TAG, "facade built in " + (System.currentTimeMillis() - t0)
-                + "ms size=" + facade.length());
         return facade;
     }
 
@@ -310,7 +283,6 @@ public final class DexScanCompat {
                 }
                 ensureFacade(dir, dexes);
             } catch (Throwable t) {
-                Log.w(TAG, "prefetch facade failed", t);
             }
         }
     }
