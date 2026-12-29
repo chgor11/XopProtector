@@ -2,7 +2,6 @@ package com.yqsh.protector.shell;
 
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -47,7 +46,6 @@ public final class ChannelReader {
             }
             return getChannel(new File(ai.sourceDir));
         } catch (Throwable t) {
-            Log.w(TAG, "getChannel failed", t);
             return null;
         }
     }
@@ -66,7 +64,6 @@ public final class ChannelReader {
             }
             return s;
         } catch (Throwable t) {
-            Log.w(TAG, "getChannel(" + apk + ") failed", t);
             return null;
         }
     }
@@ -77,7 +74,6 @@ public final class ChannelReader {
             byte[] raw = readRaw(apk);
             return raw == null ? null : new String(raw, StandardCharsets.UTF_8);
         } catch (Throwable t) {
-            Log.w(TAG, "getRaw failed", t);
             return null;
         }
     }
