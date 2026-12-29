@@ -2,7 +2,6 @@ package com.yqsh.protector.shell;
 
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 
@@ -58,7 +57,6 @@ final class NativeLibDirRedirect {
             String packaged = ai != null ? ai.nativeLibraryDir : null;
             patchClassLoader(context.getClassLoader(), plain.getAbsolutePath(), packaged);
         } catch (Throwable t) {
-            Log.w(TAG, "ClassLoader patch skipped", t);
         }
     }
 
@@ -92,20 +90,15 @@ final class NativeLibDirRedirect {
         // helper-first so_plain so loadLibrary never maps packaged ciphertext.
         // Real devices: isNativeBridgeRuntime() is false → unchanged.
         if (ai.targetSdkVersion >= 29 && !JniBridge.isNativeBridgeRuntime()) {
-            Log.i(TAG, "skip helper ClassLoader patch (targetSdk="
-                    + ai.targetSdkVersion + " exec-blocked; L2e extract)");
             return null;
         }
         if (ai.targetSdkVersion >= 29) {
-            Log.i(TAG, "native-bridge: helper-first so_plain (no L2e hooks)");
         }
         File plain = resolveLibDir(protectorDir);
         if (plain == null) {
             return null;
         }
         String original = ai.nativeLibraryDir;
-        Log.i(TAG, "nativeLibraryDir kept packaged=" + original
-                + " (plaintext helper=" + plain.getName() + ", not redirected)");
         return plain;
     }
 
@@ -162,10 +155,7 @@ final class NativeLibDirRedirect {
             boolean rebuilt = rebuildNativeLibraryPathElements(pathList, helpers);
             boolean prepended = prependNativeLibraryElements(pathList, helpers);
             boolean elementsOk = rebuilt || prepended;
-            Log.i(TAG, "ClassLoader native lib path: helper first, packaged fallback; helper="
-                    + plainDir + " pathElements=" + (elementsOk ? "ok" : "UNPATCHED"));
         } catch (Throwable t) {
-            Log.w(TAG, "patchClassLoader failed", t);
         }
     }
 
@@ -188,7 +178,6 @@ final class NativeLibDirRedirect {
                     }
                 } catch (NoSuchMethodException ignored) {
                 } catch (Throwable t) {
-                    Log.w(TAG, "rebuild pathElements via " + name + " failed", t);
                 }
             }
             clz = clz.getSuperclass();
@@ -234,7 +223,6 @@ final class NativeLibDirRedirect {
             setField(pathList, "nativeLibraryPathElements", neu);
             return true;
         } catch (Throwable t) {
-            Log.w(TAG, "prepend NativeLibraryElement failed", t);
             return false;
         }
     }
