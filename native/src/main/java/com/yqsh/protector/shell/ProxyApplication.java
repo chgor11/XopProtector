@@ -9,7 +9,6 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.Log;
 import android.view.Choreographer;
 
 import androidx.annotation.Keep;
@@ -206,11 +205,8 @@ public class ProxyApplication extends Application {
                 real.registerActivityLifecycleCallbacks(cb);
                 added++;
             } catch (Throwable t) {
-                Log.w(TAG, "transfer ActivityLifecycleCallbacks failed", t);
             }
         }
-        Log.i(TAG, "transferred ActivityLifecycleCallbacks count=" + added
-                + " to=" + real.getClass().getName());
     }
 
     private void transferComponentCallbacks(Application real) {
@@ -232,11 +228,8 @@ public class ProxyApplication extends Application {
                 real.registerComponentCallbacks(cb);
                 added++;
             } catch (Throwable t) {
-                Log.w(TAG, "transfer ComponentCallbacks failed", t);
             }
         }
-        Log.i(TAG, "transferred ComponentCallbacks count=" + added
-                + " to=" + real.getClass().getName());
     }
 
     private void transferAssistCallbacks(Application real) {
@@ -258,11 +251,8 @@ public class ProxyApplication extends Application {
                 real.registerOnProvideAssistDataListener(cb);
                 added++;
             } catch (Throwable t) {
-                Log.w(TAG, "transfer AssistCallbacks failed", t);
             }
         }
-        Log.i(TAG, "transferred AssistCallbacks count=" + added
-                + " to=" + real.getClass().getName());
     }
 
     @Override
@@ -272,14 +262,12 @@ public class ProxyApplication extends Application {
             bootstrap(base, this);
             classLoaderReady = true;
             realApplicationName = safe(JniBridge.readApplicationName());
-            Log.i(TAG, "shell init done, realApp=" + realApplicationName);
             // Replace before ContentProvider install / DCloud path setup.
             // Returning "" from getPackageName() (legacy dpt-shell trick) breaks
             // UniApp (empty sPackageName, Android/data//). Early replace makes
             // Providers attach to the real Application without that trick.
             replaceApplication(false);
         } catch (Throwable t) {
-            Log.e(TAG, "shell init failed", t);
             // Fail closed: a half-initialized shell leaves hollow stubs / missing
             // business Application and is harder to diagnose than a hard crash.
             throw new ExceptionInInitializerError(t);
@@ -290,7 +278,6 @@ public class ProxyApplication extends Application {
     public static void bootstrap(Context context, Application shell) throws Exception {
         HiddenApiBypass.exemptAll();
         if (!hasProtectionAssets(context)) {
-            Log.i(TAG, "no protection assets, skip shell init");
             return;
         }
         File dir = ensureDexesOnDisk(context);
@@ -305,12 +292,10 @@ public class ProxyApplication extends Application {
             try {
                 NetGuard.install(context);
             } catch (Throwable t) {
-                Log.w(TAG, "NetGuard.install skipped", t);
             }
             try {
                 CrashGuard.install();
             } catch (Throwable t) {
-                Log.w(TAG, "CrashGuard.install skipped", t);
             }
             return;
         }
@@ -325,25 +310,21 @@ public class ProxyApplication extends Application {
         String apkPath = ai != null ? ai.sourceDir : null;
         long t0 = System.currentTimeMillis();
         JniBridge.initApp(dir.getAbsolutePath(), pkg, apkPath);
-        Log.i(TAG, "initApp done in " + (System.currentTimeMillis() - t0) + "ms");
         // Ping before DexMerger — init_app already armed the timer.
         startHeartbeat(shell);
         NativeLibDirRedirect.apply(context, dir);
         long tMerge = System.currentTimeMillis();
         DexMerger.merge(context.getClassLoader(), dir);
-        Log.i(TAG, "DexMerger.merge done in " + (System.currentTimeMillis() - tMerge) + "ms");
         // finishBusinessSoDecrypt / junk verify / DexScanCompat.install deferred to
         // first UI frame (see DeferredSoHooksInstaller) — not P2 (merge stays sync).
         JniBridge.verifySignature(context);
         try {
             NetGuard.install(context);
         } catch (Throwable t) {
-            Log.w(TAG, "NetGuard.install skipped", t);
         }
         try {
             CrashGuard.install();
         } catch (Throwable t) {
-            Log.w(TAG, "CrashGuard.install skipped", t);
         }
     }
 
@@ -435,7 +416,6 @@ public class ProxyApplication extends Application {
                 realOnCreateCalled = true;
             }
         } catch (Throwable t) {
-            Log.e(TAG, "replace real Application failed", t);
         }
     }
 
@@ -447,29 +427,23 @@ public class ProxyApplication extends Application {
     private void invokeRealApplicationOnCreate(Application app) {
         try {
             app.onCreate();
-            Log.i(TAG, "real Application.onCreate called: " + app.getClass().getName());
             DeferredSoHooksInstaller.schedule(app);
             return;
         } catch (Throwable t) {
             if (!isSophixProvidersAbandon(t)) {
-                Log.e(TAG, "real Application.onCreate failed", t);
                 return;
             }
-            Log.w(TAG, "Sophix abandoned installProviders; calling business Application.onCreate", t);
         }
         Application business = ApplicationReplacer.findBusinessApplication(app);
         if (business == null) {
-            Log.e(TAG, "no business Application found after Sophix abandon");
             return;
         }
         try {
             ApplicationReplacer.reattach(business, this);
             realApplication = business;
             business.onCreate();
-            Log.i(TAG, "business Application.onCreate called: " + business.getClass().getName());
             DeferredSoHooksInstaller.schedule(business);
         } catch (Throwable t) {
-            Log.e(TAG, "business Application.onCreate failed", t);
         }
     }
 
@@ -578,7 +552,6 @@ public class ProxyApplication extends Application {
         deleteDir(new File(outDir, "so_cipher"));
         deleteDir(new File(outDir, "so_warm"));
         deleteQuietly(stampFile);
-        Log.i(TAG, "protector cache invalidated for new APK");
     }
 
     /** Remove leftover classes*.dex under the protector code-cache dir. */
@@ -634,8 +607,6 @@ public class ProxyApplication extends Application {
             copy(in, out);
         } catch (Exception e) {
             // sokeys.bin is optional unless packer set protect_so (native fail-closes).
-            Log.w(TAG, "copyAsset failed: " + asset + " → " + dest.getName()
-                    + " (" + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -683,9 +654,7 @@ public class ProxyApplication extends Application {
             DeferredSoHooksInstaller cb = new DeferredSoHooksInstaller(real);
             try {
                 real.registerActivityLifecycleCallbacks(cb);
-                Log.i(TAG, "deferred post-frame work: wait first Activity resume");
             } catch (Throwable t) {
-                Log.w(TAG, "register deferred post-frame work failed; run now", t);
                 installNow();
             }
         }
@@ -700,38 +669,26 @@ public class ProxyApplication extends Application {
                 try {
                     long t = System.currentTimeMillis();
                     JniBridge.finishBusinessSoDecrypt();
-                    Log.i(TAG, "finishBusinessSoDecrypt in "
-                            + (System.currentTimeMillis() - t) + "ms");
                 } catch (Throwable t) {
-                    Log.w(TAG, "finishBusinessSoDecrypt failed", t);
                 }
             } else {
-                Log.i(TAG, "skip finishBusinessSoDecrypt on API " + Build.VERSION.SDK_INT);
             }
             try {
                 JniBridge.enableJunkVerify();
             } catch (Throwable t) {
-                Log.w(TAG, "enableJunkVerify failed", t);
             }
             try {
                 File dir = DexMerger.lastProtectorDir();
                 if (dir != null) {
                     long t = System.currentTimeMillis();
                     DexScanCompat.install(dir);
-                    Log.i(TAG, "DexScanCompat.install in "
-                            + (System.currentTimeMillis() - t) + "ms");
                 }
             } catch (Throwable t) {
-                Log.w(TAG, "DexScanCompat.install failed", t);
             }
             try {
                 JniBridge.installBusinessSoHooks();
-                Log.i(TAG, "deferred SO dlopen hooks installed");
             } catch (Throwable t) {
-                Log.w(TAG, "installBusinessSoHooks failed", t);
             }
-            Log.i(TAG, "deferred post-frame work done in "
-                    + (System.currentTimeMillis() - t0) + "ms");
         }
 
         @Override
