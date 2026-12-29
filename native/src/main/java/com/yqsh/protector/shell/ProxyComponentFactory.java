@@ -5,7 +5,6 @@ import android.app.AppComponentFactory;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -26,7 +25,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
     @NonNull
     @Override
     public ClassLoader instantiateClassLoader(@NonNull ClassLoader cl, @NonNull ApplicationInfo aInfo) {
-        Log.d(TAG, "instantiateClassLoader");
         // Finalize PathClassLoader (all classesN.dex including junk) BEFORE shell
         // init — otherwise ART hooks may run junk integrity checks against an
         // incomplete loader and false-positive hang.
@@ -35,7 +33,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
             FileBootstrap.bootstrap(aInfo, ready);
             bootstrapped = true;
         } catch (Throwable t) {
-            Log.e(TAG, "early init failed", t);
             // Fail closed — same rationale as ProxyApplication.attachBaseContext.
             throw new ExceptionInInitializerError(t);
         }
@@ -46,7 +43,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
     @Override
     public Application instantiateApplication(@NonNull ClassLoader cl, @NonNull String className)
             throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-        Log.d(TAG, "instantiateApplication " + className);
         Application app = super.instantiateApplication(cl, className);
         // Heartbeat JNI only needs the Application instance, not a base Context.
         ProxyApplication.onShellInstantiated(app);
@@ -67,7 +63,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
         try {
             JniBridge.verifySignature(context);
         } catch (Throwable t) {
-            Log.e(TAG, "verifySignature failed", t);
         }
     }
 
@@ -93,7 +88,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
                                 0x3e, 0x24, 0x14, 0x6e, 0x45, (byte)0xf3, (byte)0x82, (byte)0x8e, (byte)0xf2
                         })), true);
             } else {
-                Log.i(TAG, "warm cache: skip dexes.zip extract");
             }
             File codeBin = new File(codeCache,
                     StrEnc.d(new byte[]{
@@ -158,8 +152,6 @@ public class ProxyComponentFactory extends AppComponentFactory {
             }
             long tMerge = System.currentTimeMillis();
             DexMerger.merge(cl, codeCache);
-            Log.i(TAG, "DexMerger.merge done in "
-                    + (System.currentTimeMillis() - tMerge) + "ms");
             // finishBusinessSoDecrypt / junk / DexScanCompat.install → first UI frame
             // (ProxyApplication.DeferredSoHooksInstaller). Merge stays sync (no P2).
 
