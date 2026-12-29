@@ -1,7 +1,5 @@
 package com.yqsh.protector.shell;
 
-import android.util.Log;
-
 import androidx.annotation.Keep;
 
 import java.lang.reflect.Method;
@@ -34,9 +32,7 @@ final class HiddenApiBypass {
                     vmRuntime, "setHiddenApiExemptions", new Class<?>[]{String[].class});
             Object runtime = getRuntime.invoke(null);
             setHiddenApiExemptions.invoke(runtime, (Object) new String[]{"L"});
-            Log.i(TAG, "setHiddenApiExemptions(L) ok");
         } catch (Throwable t) {
-            Log.w(TAG, "setHiddenApiExemptions skipped", t);
         }
     }
 }
