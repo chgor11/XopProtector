@@ -1,7 +1,6 @@
 package com.yqsh.protector.shell;
 
 import android.os.Build;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 
@@ -64,70 +63,52 @@ public final class DexMerger {
             boolean warm = mark.isFile() && !dexFiles.isEmpty();
 
             if (warm) {
-                Log.i(TAG, "warm start: reuse prepatched dexes count=" + dexFiles.size());
             } else if (!dexFiles.isEmpty()) {
                 // Native decrypt_and_extract already wrote classes*.dex (no plaintext zip).
-                Log.i(TAG, "cold: use native-extracted dexes count=" + dexFiles.size());
                 long t0 = System.currentTimeMillis();
                 try {
                     JniBridge.prepatchExtractedDexes(protectorDir.getAbsolutePath());
-                    Log.i(TAG, "prepatch done in " + (System.currentTimeMillis() - t0) + "ms");
                     writeMark(mark);
                 } catch (Throwable t) {
-                    Log.e(TAG, "prepatch failed (DefineClass path still works)", t);
                 }
             } else {
                 if (!zip.isFile()) {
-                    Log.e(TAG, "dexes.zip missing and no warm cache");
                     return;
                 }
                 long tUnzip = System.currentTimeMillis();
                 dexFiles = extractDexes(zip, protectorDir);
-                Log.i(TAG, "unzip dexes done in " + (System.currentTimeMillis() - tUnzip)
-                        + "ms count=" + dexFiles.size());
                 if (dexFiles.isEmpty()) {
-                    Log.i(TAG, "no dex in dexes.zip — using base.apk multidex only");
                     merged = true;
                     if (zip.isFile() && zip.delete()) {
-                        Log.i(TAG, "deleted plaintext dexes.zip after merge");
                     }
                     return;
                 }
                 long t0 = System.currentTimeMillis();
                 try {
                     JniBridge.prepatchExtractedDexes(protectorDir.getAbsolutePath());
-                    Log.i(TAG, "prepatch done in " + (System.currentTimeMillis() - t0) + "ms");
                     writeMark(mark);
                 } catch (Throwable t) {
-                    Log.e(TAG, "prepatch failed (DefineClass path still works)", t);
                 }
             }
 
             for (File dex : dexFiles) {
                 // Android 14+: loading a writable DEX throws SecurityException.
                 if (!dex.setReadOnly()) {
-                    Log.w(TAG, "setReadOnly failed: " + dex.getAbsolutePath());
                 }
             }
             File oatDir = new File(protectorDir, "oat");
             if (Build.VERSION.SDK_INT < OAT_DIR_MIN_API) {
                 oatDir = null;
-                Log.i(TAG, "skip oat dir on API " + Build.VERSION.SDK_INT
-                        + " (minOatApi=" + OAT_DIR_MIN_API + ")");
             } else if (!oatDir.exists() && !oatDir.mkdirs()) {
-                Log.w(TAG, "cannot create oat dir: " + oatDir.getAbsolutePath());
                 oatDir = null;
             }
             // Overlap multi-MB scan_facade.zip IO with parallel dex2oat.
             try {
                 DexScanCompat.prefetchFacadeAsync(protectorDir);
             } catch (Throwable t) {
-                Log.w(TAG, "DexScanCompat prefetch skipped", t);
             }
             long tLoad = System.currentTimeMillis();
             Object[] extra = loadDexElements(dexFiles, oatDir, warm);
-            Log.i(TAG, "makePathElements done in " + (System.currentTimeMillis() - tLoad)
-                    + "ms extra=" + extra.length);
             Object pathList = getField(classLoader, "pathList");
             Object[] origin = (Object[]) getField(pathList, "dexElements");
             Object[] combined = (Object[]) Array.newInstance(
@@ -137,13 +118,10 @@ public final class DexMerger {
             setField(pathList, "dexElements", combined);
             merged = true;
             lastProtectorDir = protectorDir;
-            Log.i(TAG, "merged dexElements origin=" + origin.length + " extra=" + extra.length);
             if (zip.isFile() && zip.delete()) {
-                Log.i(TAG, "deleted plaintext dexes.zip after merge");
             }
             // DexScanCompat.install deferred to first UI frame (prefetch already started).
         } catch (Throwable t) {
-            Log.e(TAG, "merge failed", t);
         }
     }
 
@@ -156,7 +134,6 @@ public final class DexMerger {
         try (FileOutputStream fos = new FileOutputStream(mark)) {
             fos.write('1');
         } catch (Throwable t) {
-            Log.w(TAG, "write prepatched mark failed", t);
         }
     }
 
@@ -213,7 +190,6 @@ public final class DexMerger {
                     }
                 }
                 result.add(out);
-                Log.i(TAG, "dex: " + out.getAbsolutePath());
             }
         }
         return result;
@@ -233,13 +209,9 @@ public final class DexMerger {
         }
         Object[] parallel = makePathElementsParallel(dexFiles, oatDir);
         if (parallel != null) {
-            Log.i(TAG, "parallel load ok warm=" + warm + " files=" + dexFiles.size()
-                    + " elements=" + parallel.length);
             return parallel;
         }
         File serialOat = ensureOatSubdir(oatDir, "serial");
-        Log.w(TAG, "parallel load incomplete — serial fallback files=" + dexFiles.size()
-                + " oat=" + (serialOat != null ? serialOat.getName() : "null"));
         return makePathElementsSerial(dexFiles, serialOat != null ? serialOat : oatDir);
     }
 
@@ -298,22 +270,16 @@ public final class DexMerger {
                 finished = done.await(timeoutMs, TimeUnit.MILLISECONDS);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
-                Log.w(TAG, "parallel load interrupted — serial fallback");
                 return null;
             }
             if (!finished) {
-                Log.w(TAG, "parallel load timeout " + timeoutMs + "ms — serial fallback");
                 return null;
             }
             for (int i = 0; i < n; i++) {
                 if (errors[i] != null) {
-                    Log.w(TAG, "parallel load error on " + dexFiles.get(i).getName()
-                            + " — serial fallback", errors[i]);
                     return null;
                 }
                 if (parts[i] == null) {
-                    Log.w(TAG, "parallel load null part on " + dexFiles.get(i).getName()
-                            + " — serial fallback");
                     return null;
                 }
             }
@@ -324,7 +290,6 @@ public final class DexMerger {
             pool.shutdownNow();
             try {
                 if (!pool.awaitTermination(2, TimeUnit.SECONDS)) {
-                    Log.w(TAG, "parallel pool still busy after shutdownNow (oat/p* isolated)");
                 }
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
@@ -341,7 +306,6 @@ public final class DexMerger {
         if (sub.isDirectory() || sub.mkdirs()) {
             return sub;
         }
-        Log.w(TAG, "cannot create oat subdir: " + sub.getAbsolutePath());
         return null;
     }
 
