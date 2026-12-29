@@ -5,7 +5,6 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.ProxyInfo;
-import android.util.Log;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -63,15 +62,10 @@ public final class NetGuard {
                 String hit = scanProxy(context.getApplicationContext());
                 if (hit != null) {
                     proxyHit = true;
-                    Log.w(TAG, "network threat: " + hit);
                     JniBridge.reportThreat(hit);
                 }
             }
-            Log.i(TAG, "installed detect_proxy=" + detectProxy
-                    + " detect_vpn=" + detectVpn
-                    + " pins=" + pinSha256.size());
         } catch (Throwable t) {
-            Log.e(TAG, "install failed", t);
             installed.set(false);
         }
     }
